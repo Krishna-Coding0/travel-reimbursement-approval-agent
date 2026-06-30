@@ -4,18 +4,99 @@ import json
 import gradio as gr
 import pandas as pd
 
-sys.path.append(os.path.join(os.path.dirname(__file__), 'agent'))
-from agent.core import TravelReimbursementAgent, load_database, load_policy, DATABASE_PATH
+sys.path.append(os.path.join(os.path.dirname(__file__), 'travel_agent'))
+from travel_agent.agent import TravelReimbursementAgent, load_database, load_policy, DATABASE_PATH
 
 agent = TravelReimbursementAgent()
 
 def get_sample_claims():
     base = os.path.dirname(os.path.abspath(__file__))
-    path = os.path.join(base, "backend", "sample_claims.json")
+    path = os.path.join(base, "travel_agent", "sample_claims.json")
     with open(path, "r") as f:
         return json.load(f)
 
 SAMPLE_CLAIMS = get_sample_claims()
+
+
+def resolve_api_key(groq_key="", gemini_key="", openai_key=""):
+    """
+    Returns (api_key, provider, source) where source is one of:
+      'frontend', 'env', or None (rule-engine mode).
+    Priority: frontend input → .env → None.
+    """
+    if (groq_key or "").strip():
+        return groq_key.strip(), "groq", "frontend"
+    if (gemini_key or "").strip():
+        return gemini_key.strip(), "gemini", "frontend"
+    if (openai_key or "").strip():
+        return openai_key.strip(), "openai", "frontend"
+
+    if os.getenv("GROQ_API_KEY"):
+        return os.getenv("GROQ_API_KEY"), "groq", "env"
+    if os.getenv("GEMINI_API_KEY"):
+        return os.getenv("GEMINI_API_KEY"), "gemini", "env"
+    if os.getenv("OPENAI_API_KEY"):
+        return os.getenv("OPENAI_API_KEY"), "openai", "env"
+
+    return None, "groq", None
+
+
+_PROVIDER_LABELS = {
+    "groq": "Groq",
+    "gemini": "Gemini",
+    "openai": "OpenAI",
+}
+
+def mode_banner_html(groq_key="", gemini_key="", openai_key=""):
+    """Returns an HTML status banner describing the active mode."""
+    _, provider, source = resolve_api_key(groq_key, gemini_key, openai_key)
+
+    if source == "frontend":
+        label = _PROVIDER_LABELS.get(provider, provider)
+        return f"""
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;
+                    border-radius:8px;background:rgba(59,130,246,0.12);
+                    border:1px solid rgba(59,130,246,0.35);margin-bottom:8px;">
+          <div>
+            <span style="font-weight:700;color:#60a5fa;">LLM Mode — {label}</span>
+            <span style="color:#94a3b8;font-size:0.85rem;margin-left:8px;">
+              (key entered in the form above)
+            </span>
+          </div>
+        </div>"""
+
+    if source == "env":
+        label = _PROVIDER_LABELS.get(provider, provider)
+        return f"""
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 14px;
+                    border-radius:8px;background:rgba(16,185,129,0.10);
+                    border:1px solid rgba(16,185,129,0.35);margin-bottom:8px;">
+          <div>
+            <span style="font-weight:700;color:#34d399;">LLM Mode — {label}</span>
+            <span style="color:#94a3b8;font-size:0.85rem;margin-left:8px;">
+              (key loaded from .env file)
+            </span>
+          </div>
+        </div>"""
+
+    # No key — rule-engine fallback
+    return """
+    <div style="display:flex;align-items:flex-start;gap:10px;padding:12px 14px;
+                border-radius:8px;background:rgba(245,158,11,0.10);
+                border:1px solid rgba(245,158,11,0.40);margin-bottom:8px;">
+      <div>
+        <span style="font-weight:700;color:#fbbf24;">Rule-Engine Mode</span>
+        <div style="color:#94a3b8;font-size:0.85rem;margin-top:3px;line-height:1.5;">
+          No API key found in the form or in <code>.env</code>.<br>
+          The claim will be evaluated using the deterministic rule engine (no AI).<br>
+          To enable AI-powered analysis, enter a
+          <strong style="color:#f8fafc;">Groq</strong>,
+          <strong style="color:#f8fafc;">Gemini</strong>, or
+          <strong style="color:#f8fafc;">OpenAI</strong> key in the
+          <em>API Keys</em> section, or add it to your <code>.env</code> file.
+        </div>
+      </div>
+    </div>"""
 
 
 def load_sample(claim_idx):
@@ -44,15 +125,14 @@ def load_sample(claim_idx):
         df
     )
 
+
 def run_evaluation(claim_id, emp_id, emp_name, purpose, expenses_df, groq_key, gemini_key, openai_key):
     """Takes form inputs, builds a claim dict, runs the agent, formats results for the UI."""
-    if not emp_id or not emp_name:
-        return (
-            "<div style='color:#f43f5e; font-weight:bold; padding:10px; border:1px solid #f43f5e; border-radius:8px;'>Please fill in Employee ID and Name.</div>",
-            "", "", "", "", "", "", gr.update(visible=False), ""
-        )
 
-    # convert the dataframe rows back into the format the agent expects
+    if not emp_id or not emp_name:
+        err = "<div style='color:#f43f5e;font-weight:bold;padding:10px;border:1px solid #f43f5e;border-radius:8px;'>Please fill in Employee ID and Name.</div>"
+        return (err, "", "", "", "", "", "", gr.update(visible=False), "", mode_banner_html(groq_key, gemini_key, openai_key))
+
     expenses = []
     total = 0.0
     for _, row in expenses_df.iterrows():
@@ -81,22 +161,10 @@ def run_evaluation(claim_id, emp_id, emp_name, purpose, expenses_df, groq_key, g
         "expenses": expenses
     }
 
-    api_key = None
-    provider = "groq"
-
-    if (groq_key or "").strip():
-        api_key = groq_key.strip()
-        provider = "groq"
-    elif (gemini_key or "").strip():
-        api_key = gemini_key.strip()
-        provider = "gemini"
-    elif (openai_key or "").strip():
-        api_key = openai_key.strip()
-        provider = "openai"
+    api_key, provider, source = resolve_api_key(groq_key, gemini_key, openai_key)
 
     result = agent.evaluate(claim, api_key=api_key, provider=provider)
 
-    # format the decision as a colored badge
     decision = result["decision"]
     approved_amt = result["approved_amount"]
     deducted_amt = result["deductions_amount"]
@@ -118,7 +186,6 @@ def run_evaluation(claim_id, emp_id, emp_name, purpose, expenses_df, groq_key, g
     </div>
     """
 
-    # violations & missing docs markdown
     violations_md = ""
     if result.get("policy_violations"):
         violations_md += "### Policy Violations\n"
@@ -131,7 +198,6 @@ def run_evaluation(claim_id, emp_id, emp_name, purpose, expenses_df, groq_key, g
         for m in result["missing_documents"]:
             missing_md += f"* {m}\n"
 
-    # audit trail with icons
     audit_md = "### Agent Reasoning & Tool Log\n"
     for step in result.get("audit_trail", []):
         audit_md += f"* `{step}`\n"
@@ -147,8 +213,10 @@ def run_evaluation(claim_id, emp_id, emp_name, purpose, expenses_df, groq_key, g
         f"{violations_md}\n{missing_md}",
         audit_md,
         gr.update(visible=show_commit),
-        json.dumps(claim)
+        json.dumps(claim),
+        mode_banner_html(groq_key, gemini_key, openai_key),
     )
+
 
 def commit_claim(claim_json, decision):
     """Saves an approved/partial claim to the history DB so future duplicate checks pick it up."""
@@ -177,8 +245,6 @@ def commit_claim(claim_json, decision):
         return f"Error: {e}"
 
 
-# UI
-
 custom_css = """
 body { background-color: #0b0f19; font-family: 'Outfit', sans-serif; }
 .gradio-container { max-width: 1200px !important; margin: 0 auto; }
@@ -204,7 +270,6 @@ with gr.Blocks() as demo:
     claim_state = gr.State("")
 
     with gr.Row():
-        # left side — input form
         with gr.Column(scale=11):
             with gr.Group(elem_classes="glass-card"):
                 gr.Markdown("### Step 1: Enter or Load a Claim")
@@ -214,10 +279,10 @@ with gr.Blocks() as demo:
 
                 with gr.Row():
                     inp_claim_id = gr.Textbox(label="Claim ID", placeholder="e.g. CLM-101")
-                    inp_emp_id = gr.Textbox(label="Employee ID", placeholder="e.g. EMP-101")
+                    inp_emp_id   = gr.Textbox(label="Employee ID", placeholder="e.g. EMP-101")
 
                 with gr.Row():
-                    inp_name = gr.Textbox(label="Employee Name", placeholder="e.g. Alice Smith")
+                    inp_name    = gr.Textbox(label="Employee Name", placeholder="e.g. Alice Smith")
                     inp_purpose = gr.Textbox(label="Purpose of Travel", placeholder="e.g. Client Meeting")
 
                 gr.Markdown("#### Expenses")
@@ -235,30 +300,33 @@ with gr.Blocks() as demo:
                     label="Double-click to edit cells. Press + to add rows."
                 )
 
-                with gr.Accordion("API Keys (recommended: Groq — leave blank for rule-engine mode)", open=True):
+                with gr.Accordion("API Keys  ·  optional — leave blank for rule-engine mode", open=True):
                     gr.Markdown(
-                        "**Groq** is the recommended provider — free tier, fast inference, no credit card needed.  "
+                        "**Priority:** key entered here → key in `.env` → rule-engine (no AI).  \n"
+                        "**Groq** is the recommended provider — free tier, fast inference.  \n"
                         "Get a key at [console.groq.com](https://console.groq.com). "
-                        "The model is set via `GROQ_MODEL` in your `.env` (default: `llama3-70b-8192`).  "
-                        "Leave all fields blank to run in rule-engine mode (no key required)."
+                        "Model is set via `GROQ_MODEL` in `.env` (default: `llama3-70b-8192`)."
                     )
-                    inp_groq = gr.Textbox(label="Groq API Key (recommended)", type="password", placeholder="gsk_...")
-                    inp_gemini = gr.Textbox(label="Gemini API Key", type="password", placeholder="AIzaSy...")
-                    inp_openai = gr.Textbox(label="OpenAI API Key", type="password", placeholder="sk-proj-...")
+
+                    inp_groq   = gr.Textbox(label="Groq API Key (recommended)", type="password", placeholder="gsk_...")
+                    inp_gemini = gr.Textbox(label="Gemini API Key",              type="password", placeholder="AIzaSy...")
+                    inp_openai = gr.Textbox(label="OpenAI API Key",              type="password", placeholder="sk-proj-...")
+
+                    mode_indicator = gr.HTML(value=mode_banner_html())
 
                 btn_eval = gr.Button("Evaluate Claim", variant="primary", size="lg")
 
-        # right side — results
         with gr.Column(scale=9):
             with gr.Group(elem_classes="glass-card"):
                 gr.Markdown("### Step 2: Results")
 
+                out_mode  = gr.HTML("")
                 out_badge = gr.HTML("<div style='color:#64748b; padding:10px; text-align:center;'>Waiting for a claim...</div>")
 
                 with gr.Row():
-                    out_total = gr.Textbox(label="Total Claimed", interactive=False)
-                    out_approved = gr.Textbox(label="Approved Amount", interactive=False)
-                    out_deducted = gr.Textbox(label="Deducted Amount", interactive=False)
+                    out_total    = gr.Textbox(label="Total Claimed",    interactive=False)
+                    out_approved = gr.Textbox(label="Approved Amount",  interactive=False)
+                    out_deducted = gr.Textbox(label="Deducted Amount",  interactive=False)
 
                 out_explanation = gr.Textbox(label="Agent Explanation", interactive=False, lines=4)
 
@@ -268,20 +336,30 @@ with gr.Blocks() as demo:
                 with gr.Accordion("Audit Trail (Tool Logs)", open=True):
                     out_audit = gr.Markdown("No logs yet.")
 
-                btn_commit = gr.Button("Save to History DB", variant="secondary", visible=False)
+                btn_commit    = gr.Button("Save to History DB", variant="secondary", visible=False)
                 out_commit_msg = gr.Markdown("")
 
-    # wire up events
+
     sample_dd.change(
         fn=load_sample,
         inputs=[sample_dd],
         outputs=[inp_claim_id, inp_emp_id, inp_name, inp_purpose, inp_expenses]
     )
 
+    for _inp in [inp_groq, inp_gemini, inp_openai]:
+        _inp.change(
+            fn=mode_banner_html,
+            inputs=[inp_groq, inp_gemini, inp_openai],
+            outputs=[mode_indicator]
+        )
+
     btn_eval.click(
         fn=run_evaluation,
-        inputs=[inp_claim_id, inp_emp_id, inp_name, inp_purpose, inp_expenses, inp_groq, inp_gemini, inp_openai],
-        outputs=[out_badge, out_total, out_approved, out_deducted, out_explanation, out_violations, out_audit, btn_commit, claim_state]
+        inputs=[inp_claim_id, inp_emp_id, inp_name, inp_purpose, inp_expenses,
+                inp_groq, inp_gemini, inp_openai],
+        outputs=[out_badge, out_total, out_approved, out_deducted,
+                 out_explanation, out_violations, out_audit,
+                 btn_commit, claim_state, out_mode]
     )
 
     btn_commit.click(
@@ -292,7 +370,7 @@ with gr.Blocks() as demo:
 
     gr.HTML("""
     <div style="text-align:center; margin-top:20px; color:#64748b; font-size:0.85rem;">
-        Meals: $75/day | Lodging: $200/night | Taxi: $50/ride | Receipt required: >= $25 | Auto-approve: <= $500
+        Meals: $75/day | Lodging: $200/night | Taxi: $50/ride | Receipt required: &ge; $25 | Auto-approve: &le; $500
     </div>
     """)
 

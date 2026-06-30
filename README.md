@@ -9,13 +9,13 @@ It checks receipts, spending limits, duplicates, and approval thresholds — the
 
 ```bash
 # install deps
-pip install -r backend/requirements.txt
+pip install -r requirements.txt
 
 # start the app
 python app.py
 ```
 
-Open http://127.0.0.1:7860 in your browser.
+Open http://127.0.0.1:8000 in your browser.
 
 The UI has fields for **Groq** (recommended — free at [console.groq.com](https://console.groq.com)), **Gemini**, or **OpenAI** API keys. Paste one in and hit Evaluate.
 If you leave all key fields blank, the agent runs in **rule-engine mode** — fully deterministic, no API key needed.
@@ -31,12 +31,12 @@ If you leave all key fields blank, the agent runs in **rule-engine mode** — fu
            │ submit claim
            ▼
     ┌──────────────────────────┐
-    │  TravelReimbursementAgent │  (backend/agent.py)
+    │  TravelReimbursementAgent │  (travel_agent/agent.py)
     │                          │
     │  1. tool_policy_lookup   │  → loads policy.json
     │  2. tool_receipt_check   │  → flags missing receipts
     │  3. tool_limit_checker   │  → checks per-category caps
-    │  4. tool_duplicate_det.  │  → compares against database.json
+    │  4. tool_duplicate_det.  │  → compares against claims_history.json
     │                          │
     │  ── if API key present ──│
     │  5. Send tool outputs +  │
@@ -60,7 +60,7 @@ If I had more time, I'd add a ReAct loop for edge cases where the LLM could requ
 | `tool_policy_lookup` | Loads the policy JSON (limits, thresholds, allowed flight classes) |
 | `tool_receipt_completeness_check` | Flags any expense >= $25 without a receipt |
 | `tool_limit_checker` | Checks lodging ($200/night), daily meals ($75/day), taxi ($50/ride), flight class |
-| `tool_duplicate_detector` | Compares against past approved claims in database.json |
+| `tool_duplicate_detector` | Compares against past approved claims in claims_history.json |
 
 ---
 
@@ -95,12 +95,12 @@ The UI has a dropdown with 5 pre-loaded claims:
 ```
 HCL/
 ├── app.py                      # Gradio web app
-├── backend/
+├── requirements.txt            # Python deps
+├── travel_agent/
 │   ├── agent.py                # Agent logic + tool functions
 │   ├── policy.json             # Company travel policy & limits
-│   ├── database.json           # Past approved claims (for duplicate detection)
+│   ├── claims_history.json     # Past approved claims (for duplicate detection)
 │   ├── sample_claims.json      # 5 test claims
-│   └── requirements.txt        # Python deps
 ├── sample_outputs/             # Example outputs
 │   ├── claim_001_approve.json
 │   ├── claim_002_partial.json

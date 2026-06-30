@@ -2,10 +2,19 @@ import os
 import json
 from typing import Dict, List, Any
 from dotenv import load_dotenv
-from langchain_core.tools import tool
-from langchain_core.messages import SystemMessage, HumanMessage, AIMessage, ToolMessage
 
-# load .env from the project root (one level above this file)
+# Try importing LangChain tools
+try:
+    from langchain_core.tools import tool as _lc_tool
+    from langchain_core.messages import SystemMessage, HumanMessage, ToolMessage
+    _LANGCHAIN_AVAILABLE = True
+except ImportError:
+    _LANGCHAIN_AVAILABLE = False
+    # No-op decorator fallback
+    def _lc_tool(fn):  # type: ignore
+        return fn
+
+# Load environment variables
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env"))
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -23,14 +32,12 @@ def load_database() -> List[Dict[str, Any]]:
     return []
 
 
-# tool functions
-
-@tool
+@_lc_tool
 def tool_policy_lookup() -> Dict[str, Any]:
     """Reads the full policy config from disk containing limits and rules."""
     return load_policy()
 
-@tool
+@_lc_tool
 def tool_receipt_completeness_check(expenses: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     Flags expenses >= the receipt threshold that don't have a receipt attached.
@@ -61,7 +68,7 @@ def tool_receipt_completeness_check(expenses: List[Dict[str, Any]]) -> Dict[str,
 
     return {"passed": ok, "missing_receipts": missing}
 
-@tool
+@_lc_tool
 def tool_limit_checker(expenses: List[Dict[str, Any]]) -> Dict[str, Any]:
     """
     Validates each expense against category-specific limits.
@@ -74,7 +81,7 @@ def tool_limit_checker(expenses: List[Dict[str, Any]]) -> Dict[str, Any]:
     violations = []
     deductions = {}
 
-    # we need to track meals per day to enforce the daily cap
+    # Track meals daily cap
     daily_meals: Dict[str, float] = {}
     meal_idx_map: Dict[str, List[int]] = {}
 
@@ -95,7 +102,7 @@ def tool_limit_checker(expenses: List[Dict[str, Any]]) -> Dict[str, Any]:
                 })
                 deductions[idx] = excess
 
-        # meals — accumulate daily totals, check later
+        # Accumulate meals daily totals
         elif cat in ["meals", "meal", "food"]:
             daily_meals[dt] = daily_meals.get(dt, 0.0) + amt
             meal_idx_map.setdefault(dt, []).append(idx)
@@ -112,7 +119,7 @@ def tool_limit_checker(expenses: List[Dict[str, Any]]) -> Dict[str, Any]:
                 })
                 deductions[idx] = excess
 
-        # flights — check class is allowed
+        # Check flight class
         elif cat == "flight":
             flight_class = exp.get("class", "Economy")
             allowed = rules["transportation"]["allowed_flight_classes"]
@@ -134,7 +141,7 @@ def tool_limit_checker(expenses: List[Dict[str, Any]]) -> Dict[str, Any]:
                 "amount": total, "limit": meal_cap,
                 "message": f"Meals on {dt} total ${total:.2f}, exceeds daily cap of ${meal_cap:.2f} (excess ${excess:.2f})"
             })
-            # spread the deduction across meals for that day
+            # Spread deduction across meals
             indices = meal_idx_map[dt]
             per_meal = excess / len(indices)
             for i in indices:
@@ -146,7 +153,7 @@ def tool_limit_checker(expenses: List[Dict[str, Any]]) -> Dict[str, Any]:
         "deductions": deductions
     }
 
-@tool
+@_lc_tool
 def tool_duplicate_detector(expenses: List[Dict[str, Any]], employee_id: str) -> Dict[str, Any]:
     """
     Compares incoming expenses against previously approved claims in the database.
@@ -164,7 +171,7 @@ def tool_duplicate_detector(expenses: List[Dict[str, Any]], employee_id: str) ->
         new_amt = new_exp.get("amount", 0.0)
 
         for old_claim in past_claims:
-            # only compare against approved claims for the same person
+            # Check approved claims for same employee
             if old_claim.get("employee_id") != employee_id:
                 continue
             if old_claim.get("status") != "Approved":
@@ -203,10 +210,14 @@ class TravelReimbursementAgent:
         expenses = claim.get("expenses", [])
         total_claimed = sum(e.get("amount", 0.0) for e in expenses)
 
-        # run all validation tools
-        rcpt_check = tool_receipt_completeness_check.func(expenses)
-        limit_check = tool_limit_checker.func(expenses)
-        dup_check = tool_duplicate_detector.func(expenses, emp_id)
+        # Get underlying function if LangChain decorator is present
+        _rcpt_fn  = getattr(tool_receipt_completeness_check, "func", tool_receipt_completeness_check)
+        _limit_fn = getattr(tool_limit_checker,               "func", tool_limit_checker)
+        _dup_fn   = getattr(tool_duplicate_detector,          "func", tool_duplicate_detector)
+
+        rcpt_check = _rcpt_fn(expenses)
+        limit_check = _limit_fn(expenses)
+        dup_check = _dup_fn(expenses, emp_id)
 
         policy_violations = []
         missing_docs = []
@@ -236,7 +247,7 @@ class TravelReimbursementAgent:
                 policy_violations.append(v["message"])
                 audit.append(f"LIMIT VIOLATION: {v['message']}")
 
-        # calculate per-expense deductions
+        # Calculate deductions
         for idx in range(len(expenses)):
             deduction = 0.0
             reasons = []
@@ -248,7 +259,7 @@ class TravelReimbursementAgent:
                 deduction = expenses[idx].get("amount", 0.0)
                 reasons.append("Duplicate claim")
             elif is_missing:
-                # missing receipt = deduct entire amount until receipt is provided
+                # Deduct full amount for missing receipt
                 deduction = expenses[idx].get("amount", 0.0)
                 reasons.append("Missing required receipt")
             elif idx in limit_check["deductions"]:
@@ -267,7 +278,7 @@ class TravelReimbursementAgent:
 
         approved_amount = max(0.0, total_claimed - total_deducted)
 
-        # figure out the final decision
+        # Determine final decision
         decision = "Approve"
         explanation = "All expenses within policy and receipts are in order."
         confidence = 1.0
@@ -275,7 +286,7 @@ class TravelReimbursementAgent:
         auto_limit = self.policy["rules"]["approval_thresholds"]["auto_approval_limit"]
         mgr_limit = self.policy["rules"]["approval_thresholds"]["manager_approval_limit"]
 
-        # priority order matters here — duplicates are the most severe
+        # Prioritize violations: duplicate check first
         if len(dup_check["duplicates"]) > 0:
             decision = "Reject"
             explanation = "Claim rejected — contains expenses that were already reimbursed in a previous claim."
@@ -293,7 +304,7 @@ class TravelReimbursementAgent:
             explanation = f"Some expenses exceeded limits. ${total_deducted:.2f} deducted, ${approved_amount:.2f} approved."
             confidence = 0.92
         elif total_claimed > auto_limit:
-            # FIXME: ideally this should create a pending-manager-approval state, not just "manual review"
+            # FIXME: needs pending-manager-approval state
             decision = "Manual Review"
             explanation = f"Claim total ${total_claimed:.2f} exceeds auto-approval cap of ${auto_limit:.2f}. Needs manager sign-off."
             confidence = 0.95
@@ -314,6 +325,11 @@ class TravelReimbursementAgent:
 
     def evaluate_claim_with_llm(self, claim: Dict[str, Any], api_key: str, provider: str = "gemini") -> Dict[str, Any]:
         """Uses LangChain tool calling to dynamically check claim rules via the LLM."""
+        if not _LANGCHAIN_AVAILABLE:
+            fallback = self.evaluate_claim_rules_only(claim)
+            fallback["audit_trail"].insert(0, "LangChain not installed — using rule engine.")
+            return fallback
+
         emp_id = claim.get("employee_id", "Unknown")
         expenses = claim.get("expenses", [])
         total_claimed = sum(e.get("amount", 0.0) for e in expenses)
@@ -401,12 +417,12 @@ Total Claimed: {total_claimed}
                 iterations += 1
                 response = model_with_tools.invoke(history)
 
-                # Check if the response requests tool calls
+                # Check if tool calls requested
                 if not response.tool_calls:
                     final_response = response
                     break
 
-                # Append the assistant's request for tool execution to the conversation history
+                # Add tool call to history
                 history.append(response)
 
                 for tool_call in response.tool_calls:
@@ -416,7 +432,7 @@ Total Claimed: {total_claimed}
 
                     if tool_name in tools_map:
                         audit_trail.append(f"LLM called tool: {tool_name}")
-                        # Call the tool using .invoke() to make sure LangSmith traces it properly
+                        # Execute tool
                         tool_output = tools_map[tool_name].invoke(tool_args)
 
                         tool_message = ToolMessage(
@@ -440,12 +456,12 @@ Total Claimed: {total_claimed}
             parser = JsonOutputParser()
             result = parser.parse(final_response.content)
 
-            # prepend our own tool execution log so the audit trail is transparent
+            # Prepend tool execution log to audit trail
             result["audit_trail"] = audit_trail + result.get("audit_trail", [])
             return result
 
         except Exception as e:
-            # LLM failed — fall back to deterministic rules
+            # Fallback on LLM failure
             fallback = self.evaluate_claim_rules_only(claim)
             fallback["audit_trail"].insert(0, f"LLM call failed ({e}), using rule engine fallback.")
             return fallback
@@ -455,7 +471,7 @@ Total Claimed: {total_claimed}
         key = api_key
         prov = provider
 
-        # if no key passed directly, check env — Groq takes priority
+        # Resolve API key from environment
         if not key:
             if os.getenv("GROQ_API_KEY"):
                 key = os.getenv("GROQ_API_KEY")
