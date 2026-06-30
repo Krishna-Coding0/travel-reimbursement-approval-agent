@@ -1,0 +1,117 @@
+[
+  {
+    "claim_id": "TEST-CLM-001",
+    "employee_id": "EMP-103",
+    "employee_name": "Charlie Green",
+    "purpose": "Sales Pitch in Boston",
+    "expenses": [
+      {
+        "date": "2026-06-20",
+        "category": "Flight",
+        "amount": 320.00,
+        "merchant": "Delta Airlines",
+        "class": "Economy",
+        "has_receipt": true
+      },
+      {
+        "date": "2026-06-20",
+        "category": "Meals",
+        "subcategory": "dinner",
+        "amount": 34.50,
+        "merchant": "Boston Oyster House",
+        "has_receipt": true
+      },
+      {
+        "date": "2026-06-21",
+        "category": "Taxi",
+        "amount": 22.00,
+        "merchant": "Lyft",
+        "has_receipt": false
+      }
+    ]
+  },
+  {
+    "claim_id": "TEST-CLM-002",
+    "employee_id": "EMP-104",
+    "employee_name": "David Miller",
+    "purpose": "Partner Onboarding",
+    "expenses": [
+      {
+        "date": "2026-06-15",
+        "category": "Lodging",
+        "amount": 250.00,
+        "merchant": "Marriott Boston",
+        "has_receipt": true
+      },
+      {
+        "date": "2026-06-15",
+        "category": "Meals",
+        "subcategory": "dinner",
+        "amount": 28.00,
+        "merchant": "Legal Sea Foods",
+        "has_receipt": true
+      }
+    ]
+  },
+  {
+    "claim_id": "TEST-CLM-003",
+    "employee_id": "EMP-101",
+    "employee_name": "Alice Smith",
+    "purpose": "Follow-up Meeting",
+    "expenses": [
+      {
+        "date": "2026-06-10",
+        "category": "Meals",
+        "amount": 45.00,
+        "merchant": "Lou Malnati's",
+        "has_receipt": true
+      }
+    ]
+  },
+  {
+    "claim_id": "TEST-CLM-004",
+    "employee_id": "EMP-105",
+    "employee_name": "Eva Long",
+    "purpose": "Product Launch Support",
+    "expenses": [
+      {
+        "date": "2026-06-18",
+        "category": "Meals",
+        "subcategory": "dinner",
+        "amount": 65.00,
+        "merchant": "Steakhouse 55",
+        "has_receipt": false
+      }
+    ]
+  },
+  {
+    "claim_id": "TEST-CLM-005",
+    "employee_id": "EMP-106",
+    "employee_name": "Frank Castle",
+    "purpose": "Annual Vendor Negotiations",
+    "expenses": [
+      {
+        "date": "2026-06-22",
+        "category": "Flight",
+        "amount": 1250.00,
+        "merchant": "British Airways",
+        "class": "Business",
+        "has_receipt": true
+      },
+      {
+        "date": "2026-06-22",
+        "category": "Lodging",
+        "amount": 800.00,
+        "merchant": "The Ritz-Carlton",
+        "has_receipt": true
+      },
+      {
+        "date": "2026-06-23",
+        "category": "Lodging",
+        "amount": 800.00,
+        "merchant": "The Ritz-Carlton",
+        "has_receipt": true
+      }
+    ]
+  }
+]

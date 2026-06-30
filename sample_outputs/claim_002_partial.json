@@ -1,0 +1,34 @@
+{
+  "claim_id": "TEST-CLM-002",
+  "employee_id": "EMP-104",
+  "employee_name": "David Miller",
+  "input_summary": "Lodging $250 at Marriott (receipt), dinner $28 (receipt). Lodging exceeds $200/night cap.",
+  "agent_output": {
+    "decision": "Partially Approve",
+    "approved_amount": 228.0,
+    "deductions_amount": 50.0,
+    "deductions_detail": [
+      {
+        "date": "2026-06-15",
+        "category": "Lodging",
+        "claimed": 250.0,
+        "deducted": 50.0,
+        "reasons": ["Exceeded policy limit"]
+      }
+    ],
+    "missing_documents": [],
+    "policy_violations": [
+      "Lodging $250.00 on 2026-06-15 exceeds $200.00/night (excess $50.00)"
+    ],
+    "audit_trail": [
+      "Started claim evaluation (rule engine mode).",
+      "Ran duplicate detector for employee EMP-104.",
+      "Ran receipt completeness check.",
+      "Ran policy limit checker.",
+      "LIMIT VIOLATION: Lodging $250.00 on 2026-06-15 exceeds $200.00/night (excess $50.00)",
+      "Decision: Partially Approve | Approved: $228.00"
+    ],
+    "confidence_score": 0.92,
+    "explanation": "Some expenses exceeded limits. $50.00 deducted, $228.00 approved."
+  }
+}

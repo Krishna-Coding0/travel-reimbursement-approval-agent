@@ -1,0 +1,12 @@
+google-generativeai==0.4.1
+openai==1.14.1
+groq>=0.9.0
+python-dotenv>=1.2.2
+requests==2.31.0
+gradio
+pandas
+langchain
+langchain-core
+langchain-openai
+langchain-google-genai
+langchain-groq

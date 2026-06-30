@@ -1,0 +1,24 @@
+{
+  "company_name": "Acme Corp",
+  "policy_version": "2026.1",
+  "currency": "USD",
+  "rules": {
+    "receipt_required_threshold": 25.0,
+    "max_lodging_per_night": 200.0,
+    "max_meals_per_day": 75.0,
+    "meal_breakdown": {
+      "breakfast": 15.0,
+      "lunch": 25.0,
+      "dinner": 35.0
+    },
+    "transportation": {
+      "allowed_flight_classes": ["Economy", "Premium Economy"],
+      "max_taxi_uber_per_ride": 50.0,
+      "mileage_rate_per_mile": 0.65
+    },
+    "approval_thresholds": {
+      "auto_approval_limit": 500.0,
+      "manager_approval_limit": 2000.0
+    }
+  }
+}

@@ -1,0 +1,50 @@
+[
+  {
+    "claim_id": "CLM-001",
+    "employee_id": "EMP-101",
+    "employee_name": "Alice Smith",
+    "purpose": "Client Meeting in Chicago",
+    "status": "Approved",
+    "total_amount": 350.00,
+    "expenses": [
+      {
+        "date": "2026-06-10",
+        "category": "Flight",
+        "amount": 250.00,
+        "merchant": "United Airlines",
+        "has_receipt": true
+      },
+      {
+        "date": "2026-06-10",
+        "category": "Meals",
+        "amount": 45.00,
+        "merchant": "Lou Malnati's",
+        "has_receipt": true
+      },
+      {
+        "date": "2026-06-11",
+        "category": "Taxi",
+        "amount": 55.00,
+        "merchant": "Uber",
+        "has_receipt": true
+      }
+    ]
+  },
+  {
+    "claim_id": "CLM-002",
+    "employee_id": "EMP-102",
+    "employee_name": "Bob Jones",
+    "purpose": "Tech Conference",
+    "status": "Approved",
+    "total_amount": 180.00,
+    "expenses": [
+      {
+        "date": "2026-05-15",
+        "category": "Lodging",
+        "amount": 180.00,
+        "merchant": "Hilton",
+        "has_receipt": true
+      }
+    ]
+  }
+]

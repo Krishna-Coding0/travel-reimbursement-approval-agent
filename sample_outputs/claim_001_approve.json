@@ -1,0 +1,23 @@
+{
+  "claim_id": "TEST-CLM-001",
+  "employee_id": "EMP-103",
+  "employee_name": "Charlie Green",
+  "input_summary": "Economy flight $320, dinner $34.50 (receipt), Lyft $22 (no receipt, under threshold)",
+  "agent_output": {
+    "decision": "Approve",
+    "approved_amount": 376.50,
+    "deductions_amount": 0.0,
+    "deductions_detail": [],
+    "missing_documents": [],
+    "policy_violations": [],
+    "audit_trail": [
+      "Started claim evaluation (rule engine mode).",
+      "Ran duplicate detector for employee EMP-103.",
+      "Ran receipt completeness check.",
+      "Ran policy limit checker.",
+      "Decision: Approve | Approved: $376.50"
+    ],
+    "confidence_score": 1.0,
+    "explanation": "All expenses within policy and receipts are in order."
+  }
+}

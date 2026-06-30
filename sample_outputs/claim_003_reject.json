@@ -1,0 +1,34 @@
+{
+  "claim_id": "TEST-CLM-003",
+  "employee_id": "EMP-101",
+  "employee_name": "Alice Smith",
+  "input_summary": "Dinner $45 on 2026-06-10 at Lou Malnati's. Exact match with previously approved CLM-001.",
+  "agent_output": {
+    "decision": "Reject",
+    "approved_amount": 0.0,
+    "deductions_amount": 45.0,
+    "deductions_detail": [
+      {
+        "date": "2026-06-10",
+        "category": "Meals",
+        "claimed": 45.0,
+        "deducted": 45.0,
+        "reasons": ["Duplicate claim"]
+      }
+    ],
+    "missing_documents": [],
+    "policy_violations": [
+      "Possible duplicate: $45.00 for Meals on 2026-06-10 matches approved claim CLM-001"
+    ],
+    "audit_trail": [
+      "Started claim evaluation (rule engine mode).",
+      "Ran duplicate detector for employee EMP-101.",
+      "DUPLICATE: Possible duplicate: $45.00 for Meals on 2026-06-10 matches approved claim CLM-001",
+      "Ran receipt completeness check.",
+      "Ran policy limit checker.",
+      "Decision: Reject | Approved: $0.00"
+    ],
+    "confidence_score": 0.95,
+    "explanation": "Claim rejected \u2014 contains expenses that were already reimbursed in a previous claim."
+  }
+}
