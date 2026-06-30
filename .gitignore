@@ -10,4 +10,5 @@ build/
 .idea/
 .vscode/
 *.log
-agent_explanation.md
+details.md
+m.txt

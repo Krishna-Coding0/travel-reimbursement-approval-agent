@@ -4,8 +4,8 @@ import json
 import gradio as gr
 import pandas as pd
 
-sys.path.append(os.path.join(os.path.dirname(__file__), 'backend'))
-from backend.agent import TravelReimbursementAgent, load_database, load_policy, DATABASE_PATH
+sys.path.append(os.path.join(os.path.dirname(__file__), 'agent'))
+from agent.core import TravelReimbursementAgent, load_database, load_policy, DATABASE_PATH
 
 agent = TravelReimbursementAgent()
 

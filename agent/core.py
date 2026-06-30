@@ -10,7 +10,7 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 POLICY_PATH = os.path.join(BASE_DIR, "policy.json")
-DATABASE_PATH = os.path.join(BASE_DIR, "database.json")
+DATABASE_PATH = os.path.join(BASE_DIR, "claims_history.json")
 
 def load_policy() -> Dict[str, Any]:
     with open(POLICY_PATH, "r") as f:
